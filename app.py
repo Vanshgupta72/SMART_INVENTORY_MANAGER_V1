@@ -1,185 +1,105 @@
-import streamlit as st
 import pandas as pd
-from database.database import get_connection, create_tables
+import streamlit as st
+
+from database.database import create_tables, get_connection
 from modules.material import add_material, view_materials
-from modules.stock import stock_in,stock_out
-from modules.reports import view_transactions
-from modules.reports import view_transactions, dashboard_summary
+from modules.reports import dashboard_summary, view_transactions
+from modules.stock import stock_in, stock_out
 
-conn = get_connection()
 
-create_tables(conn)
+def main():
+    conn = get_connection()
+    create_tables(conn)
 
-st.title(" Smart Inventory Manager V1")
+    st.title("Smart Inventory Manager V1")
 
-st.header("➕ Add Material")
+    st.header("Add Material")
+    material_name = st.text_input("Material Name")
+    cost_price = st.number_input("Cost Price", min_value=0.0, step=0.01)
+    selling_price = st.number_input("Selling Price", min_value=0.0, step=0.01)
+    opening_stock = st.number_input("Opening Stock", min_value=0, step=1)
 
-material_name = st.text_input("Material Name")
+    if st.button("Add Material"):
+        if not material_name.strip():
+            st.error("Please enter a material name.")
+        else:
+            success = add_material(
+                conn,
+                material_name.strip(),
+                cost_price,
+                selling_price,
+                opening_stock,
+            )
+            if success:
+                st.success("Material added successfully.")
+                st.rerun()
+            else:
+                st.error("Material could not be added. Check that the name is unique.")
 
-cost_price = st.number_input(
-    "Cost Price",
-    min_value=0.0
-)
-
-selling_price = st.number_input(
-    "Selling Price",
-    min_value=0.0
-)
-
-current_stock = st.number_input(
-    "Opening Stock",
-    min_value=0,
-    step=1
-)
-
-if st.button("Add Material"):
-
-    success = add_material(
-    conn,
-    material_name,
-    cost_price,
-    selling_price,
-    current_stock
-)
-    
-    if success:
-        st.success("✅ Material Added Successfully")
-    else:
-        st.error("❌ Material Already Exists")
-
-st.header("📋 Current Inventory")
-materials = view_materials(conn)
-
-df = pd.DataFrame(
-    materials,
-    columns=[
-        "ID",
-        "Material",
-        "Cost Price",
-        "Selling Price",
-        "Current Stock"
-    ]
-)
-
-st.write(f"Total Materials : {len(df)}")
-
-st.dataframe(
-    df,
-    use_container_width=True,
-    hide_index=True   
-)
-
-st.header("📥 Stock In")
-
-material_options = {}
-
-for row in materials:
-    material_id = row[0]
-    material_name = row[1]
-
-    material_options[material_name] = material_id
-
-selected_material = st.selectbox(
-    "Select Material",
-    list(material_options.keys())
-)
-
-stock_quantity = st.number_input(
-    "Quantity",
-    min_value=1,
-    step=1
-)
-
-if st.button("Stock In"):
-
-    material_id = material_options[selected_material]
-
-    stock_in(
-        conn,
-        material_id,
-        stock_quantity
+    materials = view_materials(conn)
+    material_df = pd.DataFrame(
+        materials,
+        columns=["ID", "Material", "Cost Price", "Selling Price", "Current Stock"],
     )
 
-    st.success("✅ Stock Updated Successfully")
+    st.header("Current Inventory")
+    st.metric("Total Materials", len(material_df))
+    st.dataframe(material_df, use_container_width=True, hide_index=True)
 
-    st.rerun()
-
-st.header("📤 Stock Out")
-
-selected_material_out = st.selectbox(
-    "Select Material",
-    list(material_options.keys()),
-    key="stock_out"
-)
-
-stock_out_quantity = st.number_input(
-    "Quantity",
-    min_value=1,
-    step=1,
-    key="stock_out_quantity"
-)
-
-if st.button("Stock Out"):
-
-    material_id = material_options[selected_material_out]
-
-    success = stock_out(
-        conn,
-        material_id,
-        stock_out_quantity
-    )
-
-    if success:
-        st.success("✅ Stock Updated Successfully")
-        st.rerun()
-
+    if not materials:
+        st.info("Add your first material to enable stock-in and stock-out operations.")
     else:
-        st.error("❌ Not Enough Stock")
+        material_options = {row[1]: row[0] for row in materials}
+        material_names = list(material_options)
 
-st.header("📋 Transaction History")
+        st.header("Stock In")
+        selected_in = st.selectbox("Select Material", material_names, key="stock_in_material")
+        quantity_in = st.number_input(
+            "Quantity to add", min_value=1, step=1, key="stock_in_quantity"
+        )
+        if st.button("Stock In"):
+            if stock_in(conn, material_options[selected_in], quantity_in):
+                st.success("Stock updated successfully.")
+                st.rerun()
+            else:
+                st.error("Stock-in failed. Check the selected material and quantity.")
 
-transactions = view_transactions(conn)
+        st.header("Stock Out")
+        selected_out = st.selectbox(
+            "Select Material", material_names, key="stock_out_material"
+        )
+        quantity_out = st.number_input(
+            "Quantity to remove", min_value=1, step=1, key="stock_out_quantity"
+        )
+        if st.button("Stock Out"):
+            if stock_out(conn, material_options[selected_out], quantity_out):
+                st.success("Stock updated successfully.")
+                st.rerun()
+            else:
+                st.error("Stock-out failed. Check available stock and quantity.")
 
-df_transactions = pd.DataFrame(
-    transactions,
-    columns=[
-        "Transaction ID",
-        "Material",
-        "Type",
-        "Quantity",
-        "Profit",
-        "Date"
-    ]
-)
+    st.header("Transaction History")
+    transactions = view_transactions(conn)
+    transaction_df = pd.DataFrame(
+        transactions,
+        columns=["Transaction ID", "Material", "Type", "Quantity", "Profit", "Date"],
+    )
+    st.dataframe(transaction_df, use_container_width=True, hide_index=True)
 
-st.dataframe(
-    df_transactions,
-    use_container_width=True,
-    hide_index=True
-)
+    st.header("Dashboard")
+    summary = dashboard_summary(conn)
+    first_row = st.columns(3)
+    first_row[0].metric("Total Materials", summary["total_materials"])
+    first_row[1].metric("Total Stock", summary["total_stock"])
+    first_row[2].metric("Total Profit", f"₹ {summary['total_profit']:.2f}")
 
-st.header("📊 Dashboard")
+    second_row = st.columns(3)
+    second_row[0].metric("Stock In", summary["stock_in"])
+    second_row[1].metric("Stock Out", summary["stock_out"])
+    second_row[2].metric("Inventory Value", f"₹ {summary['inventory_value']:.2f}")
 
-summary = dashboard_summary(conn)
+    conn.close()
 
-col1, col2, col3 = st.columns(3)
 
-with col1:
-    st.metric("📦 Total Materials", summary["total_materials"])
-
-with col2:
-    st.metric("📦 Total Stock", summary["total_stock"])
-
-with col3:
-    st.metric("💰 Total Profit", f"₹ {summary['total_profit']:.2f}")
-
-col4, col5, col6 = st.columns(3)
-
-with col4:
-    st.metric("📥 Stock In", summary["stock_in"])
-
-with col5:
-    st.metric("📤 Stock Out", summary["stock_out"])
-
-with col6:
-    st.metric("💵 Inventory Value", f"₹ {summary['inventory_value']:.2f}")
+if __name__ == "__main__":
+    main()
