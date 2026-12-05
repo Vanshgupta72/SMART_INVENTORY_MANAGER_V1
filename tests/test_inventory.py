@@ -1,0 +1,56 @@
+import sqlite3
+import unittest
+
+from database.database import create_tables
+from modules.material import add_material, view_materials
+from modules.reports import view_transactions
+from modules.stock import stock_in, stock_out
+
+
+class InventoryStockTests(unittest.TestCase):
+    def setUp(self):
+        self.conn = sqlite3.connect(":memory:")
+        self.conn.execute("PRAGMA foreign_keys = ON")
+        create_tables(self.conn)
+        self.assertTrue(add_material(self.conn, "Notebook", 20.0, 30.0, 10))
+        self.material_id = view_materials(self.conn)[0][0]
+
+    def tearDown(self):
+        self.conn.close()
+
+    def test_stock_in_increases_stock_and_records_transaction(self):
+        self.assertTrue(stock_in(self.conn, self.material_id, 5))
+        self.assertEqual(view_materials(self.conn)[0][4], 15)
+        transactions = view_transactions(self.conn)
+        self.assertEqual(len(transactions), 1)
+        self.assertEqual(transactions[0][2], "IN")
+        self.assertEqual(transactions[0][3], 5)
+
+    def test_stock_out_decreases_stock_and_calculates_profit(self):
+        self.assertTrue(stock_out(self.conn, self.material_id, 3))
+        self.assertEqual(view_materials(self.conn)[0][4], 7)
+        transactions = view_transactions(self.conn)
+        self.assertEqual(len(transactions), 1)
+        self.assertEqual(transactions[0][2], "OUT")
+        self.assertAlmostEqual(transactions[0][4], 30.0)
+
+    def test_stock_out_rejects_more_than_available(self):
+        self.assertFalse(stock_out(self.conn, self.material_id, 11))
+        self.assertEqual(view_materials(self.conn)[0][4], 10)
+        self.assertEqual(view_transactions(self.conn), [])
+
+    def test_non_positive_quantities_are_rejected(self):
+        self.assertFalse(stock_in(self.conn, self.material_id, 0))
+        self.assertFalse(stock_in(self.conn, self.material_id, -2))
+        self.assertFalse(stock_out(self.conn, self.material_id, 0))
+        self.assertFalse(stock_out(self.conn, self.material_id, -2))
+        self.assertEqual(view_materials(self.conn)[0][4], 10)
+        self.assertEqual(view_transactions(self.conn), [])
+
+    def test_stock_in_rejects_unknown_material(self):
+        self.assertFalse(stock_in(self.conn, 9999, 2))
+        self.assertEqual(view_transactions(self.conn), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
