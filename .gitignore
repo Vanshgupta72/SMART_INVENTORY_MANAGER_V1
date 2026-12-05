@@ -1,4 +1,26 @@
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*.pyo
+
+# Local virtual environments
 .venv/
 venv/
+env/
+
+# Local secrets and configuration
+.env
+.env.*
+
+# Runtime SQLite database and journaling files
+inventory.db
+inventory.db-journal
+inventory.db-wal
+inventory.db-shm
+*.sqlite
+*.sqlite3
+
+# Editor / OS files
+.DS_Store
+.vscode/
+.idea/
