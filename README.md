@@ -11,6 +11,8 @@ A local inventory-management application built with **Streamlit and SQLite**. It
 - Calculate transaction profit from the selling-price and cost-price difference.
 - View transaction history.
 - Display dashboard summaries: number of materials, total stock, total profit, stock-in, stock-out, and inventory value.
+- Enforce SQLite foreign-key checks on application database connections.
+- Use parameterized SQL statements for material and stock operations.
 
 ## Technology stack
 
@@ -29,8 +31,9 @@ A local inventory-management application built with **Streamlit and SQLite**. It
     │   ├── material.py
     │   ├── stock.py
     │   └── reports.py
+    ├── tests/
+    │   └── test_inventory.py
     ├── requirements.txt
-    ├── .gitignore
     └── README.md
 
 ## Setup (Windows PowerShell)
@@ -47,6 +50,12 @@ From the repository root:
     streamlit run app.py
 
 Streamlit will print the local URL in the terminal (usually http://localhost:8501).
+
+## Run tests
+
+    python -m unittest discover -s tests -v
+
+Tests use an in-memory SQLite database or temporary database files. They cover stock-in/out behavior, insufficient stock, invalid quantities, unknown materials, duplicate material names, and application-level foreign-key enforcement.
 
 ## Data storage
 
