@@ -1,7 +1,9 @@
 import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 
-from database.database import create_tables
+from database.database import create_tables, get_connection
 from modules.material import add_material, view_materials
 from modules.reports import view_transactions
 from modules.stock import stock_in, stock_out
@@ -50,6 +52,33 @@ class InventoryStockTests(unittest.TestCase):
     def test_stock_in_rejects_unknown_material(self):
         self.assertFalse(stock_in(self.conn, 9999, 2))
         self.assertEqual(view_transactions(self.conn), [])
+
+    def test_stock_out_rejects_unknown_material(self):
+        self.assertFalse(stock_out(self.conn, 9999, 2))
+        self.assertEqual(view_transactions(self.conn), [])
+
+    def test_duplicate_material_name_is_rejected(self):
+        self.assertFalse(add_material(self.conn, "Notebook", 20.0, 30.0, 5))
+        self.assertEqual(len(view_materials(self.conn)), 1)
+
+    def test_application_connection_enables_foreign_keys(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = Path(directory) / "inventory-test.db"
+            conn = get_connection(str(db_path))
+            try:
+                self.assertEqual(conn.execute("PRAGMA foreign_keys").fetchone()[0], 1)
+                create_tables(conn)
+                with self.assertRaises(sqlite3.IntegrityError):
+                    conn.execute(
+                        """
+                        INSERT INTO transactions
+                            (material_id, transaction_type, quantity)
+                        VALUES (?, ?, ?)
+                        """,
+                        (9999, "OUT", 1),
+                    )
+            finally:
+                conn.close()
 
 
 if __name__ == "__main__":
