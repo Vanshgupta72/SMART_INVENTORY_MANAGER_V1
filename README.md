@@ -1,5 +1,7 @@
 # Smart Inventory Manager V1
 
+[![CI](https://github.com/Vanshgupta72/SMART_INVENTORY_MANAGER_V1/actions/workflows/tests.yml/badge.svg)](https://github.com/Vanshgupta72/SMART_INVENTORY_MANAGER_V1/actions/workflows/tests.yml)
+
 A local inventory-management application built with **Streamlit and SQLite**. It tracks materials, stock movements, transactions, and basic inventory/profit summaries.
 
 ## Features in the current implementation
