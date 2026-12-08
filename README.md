@@ -16,6 +16,23 @@ A local inventory-management application built with **Streamlit and SQLite**. It
 - Enforce SQLite foreign-key checks on application database connections.
 - Use parameterized SQL statements for material and stock operations.
 
+## Application workflow
+
+```mermaid
+flowchart TD
+    A[Streamlit user interface] --> B[Material operations]
+    A --> C[Stock-in / stock-out]
+    B --> D[SQLite database]
+    C --> E[Quantity and material validation]
+    E --> D
+    D --> F[Transaction history]
+    D --> G[Inventory and profit summaries]
+    F --> A
+    G --> A
+```
+
+The application stores data in a local SQLite database and is designed for a single local user. The diagram reflects the current modules and does not imply authentication, cloud hosting, or multi-user support.
+
 ## Technology stack
 
 - Python
