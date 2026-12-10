@@ -81,6 +81,34 @@ class InventoryStockTests(unittest.TestCase):
                 conn.close()
 
 
+    def test_stock_in_rolls_back_when_transaction_insert_fails(self):
+        self.conn.execute("""
+            CREATE TRIGGER reject_stock_in
+            BEFORE INSERT ON transactions
+            BEGIN
+                SELECT RAISE(ABORT, 'simulated transaction failure');
+            END
+        """)
+        self.conn.commit()
+
+        self.assertFalse(stock_in(self.conn, self.material_id, 4))
+        self.assertEqual(view_materials(self.conn)[0][4], 10)
+        self.assertEqual(view_transactions(self.conn), [])
+
+    def test_stock_out_rolls_back_when_transaction_insert_fails(self):
+        self.conn.execute("""
+            CREATE TRIGGER reject_stock_out
+            BEFORE INSERT ON transactions
+            BEGIN
+                SELECT RAISE(ABORT, 'simulated transaction failure');
+            END
+        """)
+        self.conn.commit()
+
+        self.assertFalse(stock_out(self.conn, self.material_id, 4))
+        self.assertEqual(view_materials(self.conn)[0][4], 10)
+        self.assertEqual(view_transactions(self.conn), [])
+
     def test_add_material_rejects_invalid_values_at_data_boundary(self):
         invalid_rows = [
             ("   ", 10.0, 15.0, 2),
