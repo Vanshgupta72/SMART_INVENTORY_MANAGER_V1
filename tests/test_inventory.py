@@ -81,5 +81,34 @@ class InventoryStockTests(unittest.TestCase):
                 conn.close()
 
 
+    def test_add_material_rejects_invalid_values_at_data_boundary(self):
+        invalid_rows = [
+            ("   ", 10.0, 15.0, 2),
+            ("Notebook", -1.0, 15.0, 2),
+            ("Notebook", 10.0, float("nan"), 2),
+            ("Notebook", float("inf"), 15.0, 2),
+            ("Notebook", True, 15.0, 2),
+            ("Notebook", 10.0, 15.0, -1),
+            ("Notebook", 10.0, 15.0, 1.5),
+            ("Notebook", 10.0, 15.0, True),
+        ]
+
+        for row in invalid_rows:
+            self.assertFalse(add_material(self.conn, *row))
+
+        self.assertEqual(len(view_materials(self.conn)), 1)
+        self.assertEqual(view_materials(self.conn)[0][1], "Notebook")
+
+    def test_add_material_trims_name_before_persisting(self):
+        conn = sqlite3.connect(":memory:")
+        conn.execute("PRAGMA foreign_keys = ON")
+        create_tables(conn)
+        try:
+            self.assertTrue(add_material(conn, "  Pen  ", 2.0, 5.0, 3))
+            self.assertEqual(view_materials(conn)[0][1], "Pen")
+        finally:
+            conn.close()
+
+
 if __name__ == "__main__":
     unittest.main()
