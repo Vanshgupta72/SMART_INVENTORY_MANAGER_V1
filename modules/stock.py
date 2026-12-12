@@ -1,11 +1,14 @@
 import sqlite3
 
 
+MAX_SQLITE_INTEGER = 2**63 - 1
+
+
 def _valid_quantity(quantity):
     return (
         isinstance(quantity, int)
         and not isinstance(quantity, bool)
-        and quantity > 0
+        and 0 < quantity <= MAX_SQLITE_INTEGER
     )
 
 
@@ -28,9 +31,14 @@ def stock_in(conn, material_id, quantity):
             UPDATE materials
             SET current_stock = current_stock + ?
             WHERE material_id = ?
+              AND current_stock <= ?
             """,
-            (quantity, material_id),
+            (quantity, material_id, MAX_SQLITE_INTEGER - quantity),
         )
+        if cursor.rowcount != 1:
+            conn.rollback()
+            return False
+
         cursor.execute(
             """
             INSERT INTO transactions
