@@ -138,5 +138,14 @@ class InventoryStockTests(unittest.TestCase):
             conn.close()
 
 
+    def test_stock_operations_reject_values_that_could_overflow_sqlite_integer(self):
+        maximum = 2**63 - 1
+        self.assertFalse(stock_in(self.conn, self.material_id, maximum))
+        self.assertFalse(stock_in(self.conn, self.material_id, maximum + 1))
+        self.assertFalse(stock_out(self.conn, self.material_id, maximum + 1))
+        self.assertEqual(view_materials(self.conn)[0][4], 10)
+        self.assertEqual(view_transactions(self.conn), [])
+
+
 if __name__ == "__main__":
     unittest.main()
