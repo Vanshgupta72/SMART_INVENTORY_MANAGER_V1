@@ -69,14 +69,21 @@ def stock_out(conn, material_id, quantity):
         if current_stock < quantity:
             return False
 
+        # Keep the stock check inside the UPDATE itself. This makes the
+        # decrement conditional at the database boundary and prevents an
+        # overdraw if another request changes stock between the read and write.
         cursor.execute(
             """
             UPDATE materials
             SET current_stock = current_stock - ?
             WHERE material_id = ?
+              AND current_stock >= ?
             """,
-            (quantity, material_id),
+            (quantity, material_id, quantity),
         )
+        if cursor.rowcount != 1:
+            conn.rollback()
+            return False
 
         profit = (selling_price - cost_price) * quantity
         cursor.execute(
